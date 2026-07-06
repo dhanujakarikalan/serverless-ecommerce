@@ -1,0 +1,441 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout | ApexTech</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- Header Navigation -->
+  <header>
+    <div class="nav-container">
+      <a href="index.html" class="logo" style="display: flex; align-items: center; gap: 10px; text-decoration: none;"><img src="images/logo.png?v=2026" alt="ApexTech Logo" style="height: 38px; width: 38px; object-fit: cover; border-radius: 8px; border: 1px solid rgba(99, 102, 241, 0.4); box-shadow: 0 0 12px rgba(99, 102, 241, 0.3);"><span>Apex<span>Tech</span></span></a>
+      <nav>
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="products.html">Products</a></li>
+          <li id="admin-nav-link" style="display: none;"><a href="admin.html">Admin</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <div class="cart-icon-wrapper" onclick="window.location.href='cart.html'">
+          <span class="cart-icon">🛒</span>
+          <span class="cart-count" style="display: none;">0</span>
+        </div>
+        <div id="auth-link-container">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="container">
+    <h1 style="font-family: var(--font-headings); font-size: 2rem; font-weight: 700; margin-bottom: 0.5rem;">Secure Checkout</h1>
+    <p style="color: var(--text-secondary); margin-bottom: 0.5rem;">Please fill out your shipping and payment information.</p>
+    <div id="checkout-cognito-badge" style="margin-bottom: 2rem;"></div>
+
+    <div class="checkout-layout">
+      <!-- Checkout Forms -->
+      <form id="checkout-form" onsubmit="processOrder(event)">
+        <!-- Shipping Address Section -->
+        <div class="checkout-section">
+          <h2 class="checkout-section-title"><span>📍</span> Shipping Information</h2>
+          <div class="form-group">
+            <label for="full-name">Full Name</label>
+            <input type="text" id="full-name" class="input-field" required placeholder="John Doe">
+          </div>
+          <div class="form-group">
+            <label for="address">Shipping Address</label>
+            <input type="text" id="address" class="input-field" required placeholder="123 Main Street">
+          </div>
+          <div class="grid-2col">
+            <div class="form-group">
+              <label for="city">City</label>
+              <input type="text" id="city" class="input-field" required placeholder="New York">
+            </div>
+            <div class="form-group">
+              <label for="zip-code">Zip/Postal Code</label>
+              <input type="text" id="zip-code" class="input-field" required placeholder="10001">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="phone">Phone Number</label>
+            <input type="tel" id="phone" class="input-field" required placeholder="+1 (555) 123-4567">
+          </div>
+        </div>
+
+        <!-- Payment Details Section -->
+        <div class="checkout-section">
+          <h2 class="checkout-section-title"><span>💳</span> Select Payment Method</h2>
+          
+          <!-- Payment Method Tabs / Options -->
+          <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem;">
+            <label class="payment-method-card active" id="tab-card" onclick="switchPaymentMethod('card')" style="flex: 1; padding: 1rem; border: 2px solid var(--primary); border-radius: var(--radius-sm); background: rgba(99, 102, 241, 0.1); cursor: pointer; display: flex; align-items: center; gap: 0.75rem; transition: all 0.2s;">
+              <input type="radio" name="payment_method" value="Card" checked style="accent-color: var(--primary);">
+              <div>
+                <div style="font-weight: 600; color: var(--text-primary);">💳 Credit / Debit Card</div>
+                <div style="font-size: 0.75rem; color: var(--text-secondary);">Visa, Mastercard, Amex</div>
+              </div>
+            </label>
+
+            <label class="payment-method-card" id="tab-upi" onclick="switchPaymentMethod('upi')" style="flex: 1; padding: 1rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.02); cursor: pointer; display: flex; align-items: center; gap: 0.75rem; transition: all 0.2s;">
+              <input type="radio" name="payment_method" value="UPI" style="accent-color: var(--primary);">
+              <div>
+                <div style="font-weight: 600; color: var(--text-primary);">⚡ UPI Instant Pay</div>
+                <div style="font-size: 0.75rem; color: var(--text-secondary);">GPay, PhonePe, Paytm, BHIM</div>
+              </div>
+            </label>
+          </div>
+
+          <!-- 1. Card Payment Fields -->
+          <div id="payment-card-fields">
+            <div class="form-group">
+              <label for="card-name">Name on Card</label>
+              <input type="text" id="card-name" class="input-field" required placeholder="John Doe">
+            </div>
+            <div class="form-group">
+              <label for="card-number">Card Number</label>
+              <input type="text" id="card-number" class="input-field" required pattern="\\d{16}" placeholder="1234567890123456" title="Please enter a 16-digit card number">
+            </div>
+            <div class="grid-2col">
+              <div class="form-group">
+                <label for="card-exp">Expiration Date</label>
+                <input type="text" id="card-exp" class="input-field" required placeholder="MM/YY" pattern="(0[1-9]|1[0-2])\\/\\d{2}" title="Use MM/YY format">
+              </div>
+              <div class="form-group">
+                <label for="card-cvv">CVV</label>
+                <input type="password" id="card-cvv" class="input-field" required pattern="\\d{3,4}" placeholder="3-4 digits" title="3 or 4 digits card security code">
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. UPI Payment Fields (Hidden by default) -->
+          <div id="payment-upi-fields" style="display: none;">
+            <div class="form-group">
+              <label for="upi-id">Virtual Payment Address (UPI ID)</label>
+              <div style="display: flex; gap: 0.5rem;">
+                <input type="text" id="upi-id" class="input-field" placeholder="e.g., username@okhdfcbank or 9876543210@paytm" style="flex: 1;">
+                <button type="button" class="btn btn-secondary" onclick="verifyUpiId()" style="padding: 0 1rem; font-size: 0.85rem; white-space: nowrap;">✓ Verify VPA</button>
+              </div>
+              <small id="upi-verification-msg" style="color: var(--success); font-size: 0.8rem; margin-top: 0.4rem; display: block;"></small>
+            </div>
+
+            <!-- Quick App Badges / Helper -->
+            <div style="margin-top: 1rem; padding: 1rem; background: rgba(255, 255, 255, 0.03); border: 1px dashed var(--border-color); border-radius: var(--radius-sm);">
+              <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem; text-align: center;">Or pay instantly using your favorite UPI App:</p>
+              <div style="display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
+                <span style="background: rgba(255,255,255,0.06); padding: 0.35rem 0.75rem; border-radius: 20px; font-size: 0.8rem; font-weight: 500; color: var(--text-primary);">📱 Google Pay</span>
+                <span style="background: rgba(255,255,255,0.06); padding: 0.35rem 0.75rem; border-radius: 20px; font-size: 0.8rem; font-weight: 500; color: var(--text-primary);">🟣 PhonePe</span>
+                <span style="background: rgba(255,255,255,0.06); padding: 0.35rem 0.75rem; border-radius: 20px; font-size: 0.8rem; font-weight: 500; color: var(--text-primary);">🔵 Paytm</span>
+                <span style="background: rgba(255,255,255,0.06); padding: 0.35rem 0.75rem; border-radius: 20px; font-size: 0.8rem; font-weight: 500; color: var(--text-primary);">🇮🇳 BHIM UPI</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </form>
+
+      <!-- Cart Summary Sidebar -->
+      <div>
+        <div class="summary-card" id="checkout-summary-container">
+          <!-- Loaded dynamically -->
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Success Modal -->
+  <div class="modal" id="success-modal">
+    <div class="modal-content" style="text-align: center;">
+      <div style="font-size: 4rem; color: var(--success); margin-bottom: 1.5rem;">🎉</div>
+      <h2 style="font-family: var(--font-headings); font-size: 1.75rem; margin-bottom: 1rem;">Order Placed Successfully!</h2>
+      <p style="color: var(--text-secondary); margin-bottom: 0.5rem;">Thank you for shopping with us.</p>
+      <p style="color: var(--text-primary); font-weight:600; margin-bottom: 1.5rem;" id="success-order-id">Order ID: -</p>
+      
+      <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; margin-bottom: 2rem;">
+        <p style="font-size: 0.85rem; color: var(--text-secondary);">
+          A confirmation email receipt has been automatically dispatched to <strong><span id="success-user-email">-</span></strong> via AWS Amazon SES (<span id="success-ses-status" style="color: var(--success); font-weight: 600;">Dispatched / Simulated</span>).
+        </p>
+      </div>
+
+      <button class="btn btn-primary" onclick="window.location.href='index.html'" style="width:100%; justify-content:center;">
+        Return to Home Page
+      </button>
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-content">
+      <a href="index.html" class="logo" style="display: flex; align-items: center; gap: 8px; font-size: 1.4rem; text-decoration: none;"><img src="images/logo.png?v=2026" alt="ApexTech Logo" style="height: 30px; width: 30px; object-fit: cover; border-radius: 6px; border: 1px solid rgba(99, 102, 241, 0.4);"><span>Apex<span>Tech</span></span></a>
+      <p class="footer-text">&copy; 2026 ApexTech. All rights reserved. Serverless E-Commerce System.</p>
+    </div>
+  </footer>
+
+  <script src="js/app.js"></script>
+  <script>
+    window.addEventListener("DOMContentLoaded", () => {
+      // Render auth badge
+      const badgeDiv = document.getElementById("checkout-cognito-badge");
+      if (badgeDiv) badgeDiv.innerHTML = AppState.getAuthStatusBadge();
+
+      // 1. Verify User is Logged In
+      const user = AppState.getCurrentUser();
+      if (!user) {
+        window.location.href = "login.html?redirect=checkout.html";
+        return;
+      }
+
+      // Pre-fill user data if available
+      document.getElementById("full-name").value = user.Name;
+
+      // 2. Render Checkout Summary
+      renderCheckoutSummary();
+    });
+
+    function renderCheckoutSummary() {
+      const cart = AppState.getCart();
+      const summaryDiv = document.getElementById("checkout-summary-container");
+
+      if (cart.length === 0) {
+        window.location.href = "cart.html";
+        return;
+      }
+
+      const subtotal = AppState.getCartTotal();
+      const shipping = subtotal > 300 ? 0.00 : 15.00;
+      const tax = subtotal * 0.08;
+      const total = subtotal + shipping + tax;
+
+      summaryDiv.innerHTML = `
+        <h2 class="summary-title">Review Items</h2>
+        <div style="max-height: 200px; overflow-y: auto; margin-bottom: 1.5rem; display:flex; flex-direction:column; gap:0.75rem; padding-right:0.5rem;">
+          ${cart.map(item => `
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.9rem;">
+              <span style="color:var(--text-primary); text-overflow:ellipsis; overflow:hidden; white-space:nowrap; width:180px;">
+                ${item.Quantity}x ${item.Name}
+              </span>
+              <span style="font-weight:600; color:var(--text-primary);">$${(item.Price * item.Quantity).toFixed(2)}</span>
+            </div>
+          `).join("")}
+        </div>
+        
+        <div style="border-top: 1px solid var(--border-color); padding-top:1rem; display:flex; flex-direction:column; gap:0.75rem;">
+          <div class="summary-row" style="margin-bottom:0;">
+            <span>Subtotal</span>
+            <span>$${subtotal.toFixed(2)}</span>
+          </div>
+          <div class="summary-row" style="margin-bottom:0;">
+            <span>Shipping</span>
+            <span>${shipping === 0 ? "Free" : `$${shipping.toFixed(2)}`}</span>
+          </div>
+          <div class="summary-row" style="margin-bottom:0;">
+            <span>Tax (8%)</span>
+            <span>$${tax.toFixed(2)}</span>
+          </div>
+          
+          <div class="summary-total" style="margin-top:0.5rem; padding-top:1rem;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:1.5rem;">
+              <span>Total Bill</span>
+              <span>$${total.toFixed(2)}</span>
+            </div>
+            
+            <button type="submit" form="checkout-form" class="btn btn-primary" style="width:100%; justify-content:center; padding:0.8rem;">
+              🔒 Authorize Payment & Place Order
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function processOrder(event) {
+      event.preventDefault();
+
+      const user = AppState.getCurrentUser();
+      const cart = AppState.getCart();
+      const products = AppState.getProducts();
+
+      // Step 1: Validate Cart Existence & Items
+      if (!cart || cart.length === 0) {
+        AppState.showNotification("Cannot proceed: Your shopping cart is empty.", "error");
+        return;
+      }
+
+      let officialSubtotal = 0;
+      const validatedOrderItems = [];
+
+      // Step 2: Validate Stock Availability & Recalculate Official Prices (Price Tampering Protection)
+      for (const cartItem of cart) {
+        const qty = parseInt(cartItem.Quantity);
+        if (isNaN(qty) || qty <= 0) {
+          AppState.showNotification(`Invalid quantity for item '${cartItem.Name}'.`, "error");
+          return;
+        }
+
+        const product = products.find(p => p.ProductID === cartItem.ProductID);
+        if (!product) {
+          AppState.showNotification(`Product '${cartItem.Name}' is no longer available in the catalog.`, "error");
+          return;
+        }
+
+        if (product.Stock < qty) {
+          AppState.showNotification(`Checkout failed: Insufficient inventory for '${product.Name}' (Only ${product.Stock} available).`, "error");
+          return;
+        }
+
+        // Decrement local inventory stock
+        product.Stock -= qty;
+
+        // Override client price with official catalog price
+        const officialPrice = parseFloat(product.Price);
+        officialSubtotal += officialPrice * qty;
+
+        validatedOrderItems.append ? validatedOrderItems.append({
+          ProductID: product.ProductID,
+          Name: product.Name,
+          Price: officialPrice,
+          Quantity: qty
+        }) : validatedOrderItems.push({
+          ProductID: product.ProductID,
+          Name: product.Name,
+          Price: officialPrice,
+          Quantity: qty
+        });
+      }
+
+      // Save updated stock levels back to local storage
+      AppState.saveProducts(products);
+
+      // Step 3: Format Financial Breakdown
+      const shippingFee = officialSubtotal > 300 ? 0.00 : 15.00;
+      const taxAmount = Math.round((officialSubtotal * 0.08) * 100) / 100;
+      const totalBill = Math.round((officialSubtotal + shippingFee + taxAmount) * 100) / 100;
+
+      // Step 4: Construct Formatted Order Record
+      const dateObj = new Date();
+      const dateStamp = dateObj.toISOString().slice(0, 10).replace(/-/g, '');
+      const randomCode = Math.floor(1000 + Math.random() * 9000);
+      const formattedOrderId = `ORD-${dateStamp}-${randomCode}`;
+
+      const shippingAddress = `${document.getElementById("address").value}, ${document.getElementById("city").value}, ${document.getElementById("zip-code").value} (Tel: ${document.getElementById("phone").value})`;
+
+      // Determine Payment Method & Validate UPI if selected
+      const selectedPaymentRadio = document.querySelector('input[name="payment_method"]:checked');
+      const selectedPaymentMethod = selectedPaymentRadio ? selectedPaymentRadio.value : "Card";
+      let paymentStatusText = "";
+
+      if (selectedPaymentMethod === "UPI") {
+        const upiVal = document.getElementById("upi-id").value.trim();
+        if (!upiVal || !upiVal.includes("@")) {
+          AppState.showNotification("Please enter a valid UPI ID (e.g., name@bank) before placing your order.", "error");
+          return;
+        }
+        paymentStatusText = `Paid via UPI (${upiVal}) - Authorized`;
+      } else {
+        const cardNum = document.getElementById("card-number").value.trim();
+        const maskedCard = cardNum.length >= 4 ? cardNum.slice(-4) : "XXXX";
+        paymentStatusText = `Paid via Credit/Debit Card (ending in ${maskedCard}) - Authorized`;
+      }
+
+      const formattedOrder = {
+        OrderID: formattedOrderId,
+        UserID: user.UserID,
+        OrderDate: dateObj.toISOString().replace('T', ' ').slice(0, 19) + ' UTC',
+        Items: validatedOrderItems,
+        Subtotal: officialSubtotal,
+        Shipping: shippingFee,
+        Tax: taxAmount,
+        TotalAmount: totalBill,
+        Status: "Confirmed",
+        PaymentMethod: selectedPaymentMethod,
+        PaymentStatus: paymentStatusText,
+        ShippingAddress: shippingAddress,
+        EmailStatus: "Dispatched / Simulated via AWS SES"
+      };
+
+      // Add to local order history
+      const orders = JSON.parse(localStorage.getItem("orders")) || [];
+      orders.push(formattedOrder);
+      localStorage.setItem("orders", JSON.stringify(orders));
+
+      // Asynchronously send order payload to AWS API Gateway & DynamoDB if connected!
+      if (typeof ApiClient !== "undefined") {
+        ApiClient.placeOrder({
+          UserID: user.UserID,
+          UserEmail: user.Email,
+          Address: shippingAddress,
+          PaymentMethod: selectedPaymentMethod,
+          PaymentStatus: paymentStatusText,
+          Items: validatedOrderItems,
+          TotalAmount: totalBill
+        }).then(res => {
+          if (res) {
+            console.log("Cloud DynamoDB Order confirmed & SES email triggered:", res);
+            const sesSpan = document.getElementById("success-ses-status");
+            if (sesSpan && res.email_status) {
+              sesSpan.textContent = res.email_status;
+            }
+          }
+        });
+      }
+
+      // Step 5: Clear Shopping Cart
+      AppState.saveCart([]);
+
+      // Display success modal with clean tracking ID
+      document.getElementById("success-order-id").textContent = `Order Tracking ID: ${formattedOrderId}`;
+      document.getElementById("success-user-email").textContent = user.Email;
+      
+      const modal = document.getElementById("success-modal");
+      modal.classList.add("active");
+      
+      AppState.showNotification(`Order placed via ${selectedPaymentMethod} successfully!`, "success");
+    }
+
+    // Payment Method UI Switcher
+    function switchPaymentMethod(method) {
+      const cardFields = document.getElementById("payment-card-fields");
+      const upiFields = document.getElementById("payment-upi-fields");
+      const tabCard = document.getElementById("tab-card");
+      const tabUpi = document.getElementById("tab-upi");
+      const cardInputs = cardFields.querySelectorAll("input");
+      const upiInput = document.getElementById("upi-id");
+
+      if (method === 'card') {
+        cardFields.style.display = "block";
+        upiFields.style.display = "none";
+        tabCard.style.border = "2px solid var(--primary)";
+        tabCard.style.background = "rgba(99, 102, 241, 0.1)";
+        tabUpi.style.border = "1px solid var(--border-color)";
+        tabUpi.style.background = "rgba(255, 255, 255, 0.02)";
+        cardInputs.forEach(i => i.required = true);
+        upiInput.required = false;
+      } else {
+        cardFields.style.display = "none";
+        upiFields.style.display = "block";
+        tabUpi.style.border = "2px solid var(--primary)";
+        tabUpi.style.background = "rgba(99, 102, 241, 0.1)";
+        tabCard.style.border = "1px solid var(--border-color)";
+        tabCard.style.background = "rgba(255, 255, 255, 0.02)";
+        cardInputs.forEach(i => i.required = false);
+        upiInput.required = true;
+      }
+    }
+
+    // UPI ID VPA Verifier
+    function verifyUpiId() {
+      const upiVal = document.getElementById("upi-id").value.trim();
+      const msg = document.getElementById("upi-verification-msg");
+      if (!upiVal || !upiVal.includes("@")) {
+        msg.style.color = "var(--danger)";
+        msg.textContent = "✘ Please enter a valid UPI ID (e.g. name@okhdfcbank or phone@upi)";
+        return;
+      }
+      msg.style.color = "var(--success)";
+      msg.textContent = `✔ VPA Verified: ${upiVal.split('@')[0].toUpperCase()} (Banking Partner Active & Ready)`;
+      AppState.showNotification("UPI Virtual Payment Address Verified!", "success");
+    }
+  </script>
+</body>
+</html>

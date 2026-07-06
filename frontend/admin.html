@@ -1,0 +1,378 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard | ApexTech</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- Header Navigation -->
+  <header>
+    <div class="nav-container">
+      <a href="index.html" class="logo" style="display: flex; align-items: center; gap: 10px; text-decoration: none;"><img src="images/logo.png?v=2026" alt="ApexTech Logo" style="height: 38px; width: 38px; object-fit: cover; border-radius: 8px; border: 1px solid rgba(99, 102, 241, 0.4); box-shadow: 0 0 12px rgba(99, 102, 241, 0.3);"><span>Apex<span>Tech</span></span></a>
+      <nav>
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="products.html">Products</a></li>
+          <li id="admin-nav-link" style="display: none;"><a href="admin.html" class="active">Admin</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <div class="cart-icon-wrapper" onclick="window.location.href='cart.html'">
+          <span class="cart-icon">🛒</span>
+          <span class="cart-count" style="display: none;">0</span>
+        </div>
+        <div id="auth-link-container">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="container">
+    <div class="admin-header">
+      <div>
+        <h1>Admin Control Panel</h1>
+        <p style="color: var(--text-secondary);">Manage your serverless catalog inventory and customer orders.</p>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem;">
+          <div id="admin-cognito-badge"></div>
+          <div id="admin-cloudwatch-badge" style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3);">
+            📊 CloudWatch & IAM Hardened
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="openAddProductModal()">
+        ✚ Add New Product
+      </button>
+    </div>
+
+    <!-- Statistics Grid -->
+    <div class="admin-stats-grid">
+      <div class="admin-stat-card">
+        <div class="stat-icon revenue">💵</div>
+        <div class="stat-details">
+          <h3>Total Revenue</h3>
+          <p id="stat-revenue">$0.00</p>
+        </div>
+      </div>
+      <div class="admin-stat-card">
+        <div class="stat-icon orders">📦</div>
+        <div class="stat-details">
+          <h3>Total Orders</h3>
+          <p id="stat-orders">0</p>
+        </div>
+      </div>
+      <div class="admin-stat-card">
+        <div class="stat-icon">🏷</div>
+        <div class="stat-details">
+          <h3>Active Catalog</h3>
+          <p id="stat-catalog">0 Products</p>
+        </div>
+      </div>
+      <div class="admin-stat-card">
+        <div class="stat-icon stock">⚠️</div>
+        <div class="stat-details">
+          <h3>Low Stock Alert</h3>
+          <p id="stat-low-stock">0 Items</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Admin Split Section -->
+    <div class="admin-sections">
+      <!-- Inventory Management -->
+      <div class="admin-card">
+        <div class="admin-card-header">
+          <h2>Product Inventory</h2>
+        </div>
+        <div class="data-table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Category</th>
+                <th>Price</th>
+                <th>Stock</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="inventory-tbody">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Customer Orders Management -->
+      <div class="admin-card">
+        <div class="admin-card-header">
+          <h2>Customer Orders</h2>
+        </div>
+        <div class="data-table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Total</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="orders-tbody">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Add / Edit Product Modal -->
+  <div class="modal" id="product-modal">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeProductModal()">&times;</button>
+      <h2 id="modal-title" style="font-family: var(--font-headings); font-size:1.5rem; margin-bottom:1.5rem;">Add New Product</h2>
+      
+      <form id="product-form" onsubmit="saveProductData(event)">
+        <input type="hidden" id="form-product-id">
+        
+        <div class="form-group">
+          <label for="form-name">Product Name</label>
+          <input type="text" id="form-name" class="input-field" required placeholder="e.g. SyncBand Smartwatch">
+        </div>
+        
+        <div class="grid-2col">
+          <div class="form-group">
+            <label for="form-category">Category</label>
+            <select id="form-category" class="input-field" required style="width:100%;">
+              <option value="Smartphones">Smartphones</option>
+              <option value="Laptops">Laptops</option>
+              <option value="Wearables">Wearables</option>
+              <option value="Accessories">Accessories</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="form-price">Price ($)</label>
+            <input type="number" id="form-price" class="input-field" step="0.01" min="0" required placeholder="199.99">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="form-stock">Stock Level</label>
+          <input type="number" id="form-stock" class="input-field" min="0" required placeholder="10">
+        </div>
+
+        <div class="form-group">
+          <label for="form-desc">Product Description</label>
+          <textarea id="form-desc" class="input-field" rows="3" required placeholder="Describe product features..."></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:0.75rem; margin-top:1rem;">
+          💾 Save Product Details
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-content">
+      <a href="index.html" class="logo" style="display: flex; align-items: center; gap: 8px; font-size: 1.4rem; text-decoration: none;"><img src="images/logo.png?v=2026" alt="ApexTech Logo" style="height: 30px; width: 30px; object-fit: cover; border-radius: 6px; border: 1px solid rgba(99, 102, 241, 0.4);"><span>Apex<span>Tech</span></span></a>
+      <p class="footer-text">&copy; 2026 ApexTech. All rights reserved. Serverless E-Commerce System.</p>
+    </div>
+  </footer>
+
+  <script src="js/app.js"></script>
+  <script>
+    window.addEventListener("DOMContentLoaded", () => {
+      // Render auth badge
+      const badgeDiv = document.getElementById("admin-cognito-badge");
+      if (badgeDiv) badgeDiv.innerHTML = AppState.getAuthStatusBadge();
+
+      // 1. Verify User is Admin
+      const currentUser = AppState.getCurrentUser();
+      if (!currentUser || currentUser.Role !== "admin") {
+        AppState.showNotification("Access Denied: Admins only", "error");
+        setTimeout(() => {
+          window.location.href = "index.html";
+        }, 1200);
+        return;
+      }
+
+      // 2. Render Dashboards Data
+      renderDashboard();
+    });
+
+    function renderDashboard() {
+      const products = AppState.getProducts();
+      const orders = JSON.parse(localStorage.getItem("orders"));
+
+      // Calculators metrics
+      const revenue = orders.reduce((sum, o) => sum + o.TotalAmount, 0);
+      const lowStock = products.filter(p => p.Stock <= 5).length;
+
+      document.getElementById("stat-revenue").textContent = `$${revenue.toFixed(2)}`;
+      document.getElementById("stat-orders").textContent = orders.length;
+      document.getElementById("stat-catalog").textContent = `${products.length} Items`;
+      document.getElementById("stat-low-stock").textContent = `${lowStock} Products`;
+
+      // Render Inventory Table
+      const invBody = document.getElementById("inventory-tbody");
+      invBody.innerHTML = products.map(p => `
+        <tr>
+          <td style="font-weight:600; color:var(--text-primary);">${p.Name}</td>
+          <td>${p.Category}</td>
+          <td>$${p.Price.toFixed(2)}</td>
+          <td>
+            <span style="color: ${p.Stock <= 5 ? 'var(--danger)' : 'var(--success)'}; font-weight:600;">
+              ${p.Stock}
+            </span>
+          </td>
+          <td class="actions-cell">
+            <button class="btn" onclick="openEditProductModal('${p.ProductID}')" style="padding:0.3rem 0.6rem; font-size:0.8rem;">
+              ✏️ Edit
+            </button>
+            <button class="btn btn-danger" onclick="deleteProduct('${p.ProductID}')" style="padding:0.3rem 0.6rem; font-size:0.8rem;">
+              🗑
+            </button>
+          </td>
+        </tr>
+      `).join("");
+
+      // Render Orders Table
+      const ordBody = document.getElementById("orders-tbody");
+      ordBody.innerHTML = orders.map(o => `
+        <tr>
+          <td style="font-family:monospace; font-weight:600;">${o.OrderID}</td>
+          <td>$${o.TotalAmount.toFixed(2)}</td>
+          <td>
+            <span class="badge ${o.Status === 'Completed' ? 'badge-completed' : 'badge-pending'}">
+              ${o.Status}
+            </span>
+          </td>
+          <td>
+            ${o.Status !== 'Completed' ? `
+              <button class="btn btn-secondary" onclick="markOrderCompleted('${o.OrderID}')" style="padding:0.3rem 0.6rem; font-size:0.75rem;">
+                Complete
+              </button>
+            ` : `<span style="font-size:0.75rem; color:var(--text-muted);">No action</span>`}
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    // Modal Triggers
+    const modal = document.getElementById("product-modal");
+    
+    function openAddProductModal() {
+      document.getElementById("modal-title").textContent = "Add New Product";
+      document.getElementById("form-product-id").value = "";
+      document.getElementById("product-form").reset();
+      modal.classList.add("active");
+    }
+
+    function openEditProductModal(id) {
+      const product = AppState.getProductById(id);
+      if (!product) return;
+
+      document.getElementById("modal-title").textContent = "Edit Product Details";
+      document.getElementById("form-product-id").value = product.ProductID;
+      document.getElementById("form-name").value = product.Name;
+      document.getElementById("form-category").value = product.Category;
+      document.getElementById("form-price").value = product.Price;
+      document.getElementById("form-stock").value = product.Stock;
+      document.getElementById("form-desc").value = product.Description;
+      
+      modal.classList.add("active");
+    }
+
+    function closeProductModal() {
+      modal.classList.remove("active");
+    }
+
+    // Product Modifications
+    function saveProductData(e) {
+      e.preventDefault();
+      
+      const id = document.getElementById("form-product-id").value;
+      const name = document.getElementById("form-name").value;
+      const category = document.getElementById("form-category").value;
+      const price = parseFloat(document.getElementById("form-price").value);
+      const stock = parseInt(document.getElementById("form-stock").value);
+      const desc = document.getElementById("form-desc").value;
+
+      const products = AppState.getProducts();
+
+      if (id) {
+        // Edit existing product
+        const productIndex = products.findIndex(p => p.ProductID === id);
+        if (productIndex !== -1) {
+          products[productIndex].Name = name;
+          products[productIndex].Category = category;
+          products[productIndex].Price = price;
+          products[productIndex].Stock = stock;
+          products[productIndex].Description = desc;
+          AppState.showNotification("Product updated successfully", "success");
+          // Sync with AWS DynamoDB
+          if (typeof ApiClient !== "undefined") ApiClient.updateProduct(id, products[productIndex]);
+        }
+      } else {
+        // Add new product
+        // Determine dynamic mock image key matching category
+        let imageLink = "";
+        const lowerCat = category.toLowerCase();
+        if (lowerCat.includes("smartphone")) imageLink = MOCK_IMAGES.smartphone;
+        else if (lowerCat.includes("laptop")) imageLink = MOCK_IMAGES.laptop;
+        else if (lowerCat.includes("wearable")) imageLink = MOCK_IMAGES.wearable;
+        else imageLink = MOCK_IMAGES.powerhub;
+
+        const newProd = {
+          ProductID: `prod-${Date.now()}`,
+          Name: name,
+          Category: category,
+          Description: desc,
+          Price: price,
+          Stock: stock,
+          ImageURL: imageLink,
+          Rating: 5.0,
+          Specs: { "Status": "New Launch", "Created": "Dynamic Admin Entry" }
+        };
+        products.push(newProd);
+        AppState.showNotification("New product created in catalog", "success");
+        // Sync with AWS DynamoDB
+        if (typeof ApiClient !== "undefined") ApiClient.addProduct(newProd);
+      }
+
+      AppState.saveProducts(products);
+      closeProductModal();
+      renderDashboard();
+    }
+
+    function deleteProduct(id) {
+      if (confirm("Are you sure you want to delete this product?")) {
+        let products = AppState.getProducts();
+        products = products.filter(p => p.ProductID !== id);
+        AppState.saveProducts(products);
+        AppState.showNotification("Product deleted from catalog", "info");
+        // Sync with AWS DynamoDB
+        if (typeof ApiClient !== "undefined") ApiClient.deleteProduct(id);
+        renderDashboard();
+      }
+    }
+
+    // Orders Modifications
+    function markOrderCompleted(orderId) {
+      const orders = JSON.parse(localStorage.getItem("orders"));
+      const order = orders.find(o => o.OrderID === orderId);
+      if (order) {
+        order.Status = "Completed";
+        localStorage.setItem("orders", JSON.stringify(orders));
+        AppState.showNotification(`Order ${orderId} marked as completed!`, "success");
+        renderDashboard();
+      }
+    }
+  </script>
+</body>
+</html>

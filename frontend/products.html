@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Products | ApexTech E-Commerce</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- Header Navigation -->
+  <header>
+    <div class="nav-container">
+      <a href="index.html" class="logo" style="display: flex; align-items: center; gap: 10px; text-decoration: none;"><img src="images/logo.png?v=2026" alt="ApexTech Logo" style="height: 38px; width: 38px; object-fit: cover; border-radius: 8px; border: 1px solid rgba(99, 102, 241, 0.4); box-shadow: 0 0 12px rgba(99, 102, 241, 0.3);"><span>Apex<span>Tech</span></span></a>
+      <nav>
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="products.html" class="active">Products</a></li>
+          <li id="admin-nav-link" style="display: none;"><a href="admin.html">Admin</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <div class="cart-icon-wrapper" onclick="window.location.href='cart.html'">
+          <span class="cart-icon">🛒</span>
+          <span class="cart-count" style="display: none;">0</span>
+        </div>
+        <div id="auth-link-container">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="container">
+    <h1 style="font-family: var(--font-headings); font-size: 2rem; font-weight: 700; margin-bottom: 0.5rem;">Explore Catalog</h1>
+    <p style="color: var(--text-secondary); margin-bottom: 2rem;">Browse our collection of next-gen gadgets and accessories.</p>
+
+    <div class="products-layout">
+      <!-- Sidebar Filters -->
+      <aside class="filter-sidebar">
+        <!-- Search bar -->
+        <div class="filter-group">
+          <label class="filter-title" for="search-input">Search Catalog</label>
+          <div class="search-wrapper">
+            <input type="text" id="search-input" class="input-field" placeholder="Search products..." style="padding: 0.6rem;">
+          </div>
+        </div>
+
+        <!-- Category list -->
+        <div class="filter-group">
+          <h3 class="filter-title">Category</h3>
+          <ul class="category-list">
+            <li class="category-item"><button class="category-btn active" data-category="all">All Products</button></li>
+            <li class="category-item"><button class="category-btn" data-category="Smartphones">Smartphones</button></li>
+            <li class="category-item"><button class="category-btn" data-category="Laptops">Laptops</button></li>
+            <li class="category-item"><button class="category-btn" data-category="Wearables">Wearables</button></li>
+            <li class="category-item"><button class="category-btn" data-category="Accessories">Accessories</button></li>
+          </ul>
+        </div>
+
+        <!-- Sorting -->
+        <div class="filter-group">
+          <label class="filter-title" for="sort-select">Sort By</label>
+          <select id="sort-select" class="input-field" style="width: 100%; cursor: pointer;">
+            <option value="featured">Featured</option>
+            <option value="price-low">Price: Low to High</option>
+            <option value="price-high">Price: High to Low</option>
+            <option value="rating">Rating: High to Low</option>
+          </select>
+        </div>
+      </aside>
+
+      <!-- Main Results Grid -->
+      <section style="padding: 0;">
+        <div class="product-grid" id="catalog-products-grid">
+          <!-- Rendered dynamically -->
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="footer-content">
+      <a href="index.html" class="logo" style="display: flex; align-items: center; gap: 8px; font-size: 1.4rem; text-decoration: none;"><img src="images/logo.png?v=2026" alt="ApexTech Logo" style="height: 30px; width: 30px; object-fit: cover; border-radius: 6px; border: 1px solid rgba(99, 102, 241, 0.4);"><span>Apex<span>Tech</span></span></a>
+      <p class="footer-text">&copy; 2026 ApexTech. All rights reserved. Serverless E-Commerce System.</p>
+    </div>
+  </footer>
+
+  <script src="js/app.js"></script>
+  <script>
+    let activeCategory = "all";
+    let searchQuery = "";
+    let activeSort = "featured";
+
+    window.addEventListener("DOMContentLoaded", () => {
+      // 1. Get initial category filter from URL if present
+      const urlParams = new URLSearchParams(window.location.search);
+      const catParam = urlParams.get('category');
+      if (catParam) {
+        activeCategory = catParam;
+        // Update active class on category buttons
+        document.querySelectorAll(".category-btn").forEach(btn => {
+          if (btn.getAttribute("data-category") === activeCategory) {
+            btn.classList.add("active");
+          } else {
+            btn.classList.remove("active");
+          }
+        });
+      }
+
+      // 2. Setup DOM event listeners
+      const searchInput = document.getElementById("search-input");
+      const sortSelect = document.getElementById("sort-select");
+      const categoryBtns = document.querySelectorAll(".category-btn");
+
+      searchInput.addEventListener("input", (e) => {
+        searchQuery = e.target.value.toLowerCase().trim();
+        renderFilteredProducts();
+      });
+
+      sortSelect.addEventListener("change", (e) => {
+        activeSort = e.target.value;
+        renderFilteredProducts();
+      });
+
+      categoryBtns.forEach(btn => {
+        btn.addEventListener("click", () => {
+          categoryBtns.forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          activeCategory = btn.getAttribute("data-category");
+          renderFilteredProducts();
+        });
+      });
+
+      // 3. Render items
+      renderFilteredProducts();
+    });
+
+    function renderFilteredProducts() {
+      const allProducts = AppState.getProducts();
+      let filtered = allProducts;
+
+      // Filter by category
+      if (activeCategory !== "all") {
+        filtered = filtered.filter(p => p.Category.toLowerCase() === activeCategory.toLowerCase());
+      }
+
+      // Filter by search query
+      if (searchQuery) {
+        filtered = filtered.filter(p => 
+          p.Name.toLowerCase().includes(searchQuery) || 
+          p.Description.toLowerCase().includes(searchQuery)
+        );
+      }
+
+      // Sort products
+      if (activeSort === "price-low") {
+        filtered.sort((a, b) => a.Price - b.Price);
+      } else if (activeSort === "price-high") {
+        filtered.sort((a, b) => b.Price - a.Price);
+      } else if (activeSort === "rating") {
+        filtered.sort((a, b) => b.Rating - a.Rating);
+      }
+
+      const grid = document.getElementById("catalog-products-grid");
+      if (!grid) return;
+
+      if (filtered.length === 0) {
+        grid.style.display = "block";
+        grid.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon">🔍</div>
+            <h3>No Products Found</h3>
+            <p>We couldn't find anything matching your filters. Try clearing your search query or choosing another category.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.style.display = "grid";
+      grid.innerHTML = filtered.map(p => `
+        <div class="product-card">
+          <div class="product-card-img-container">
+            <span class="product-category-tag">${p.Category}</span>
+            <img class="product-card-img" src="${p.ImageURL}" alt="${p.Name}">
+          </div>
+          <div class="product-card-content">
+            <h3 class="product-title">${p.Name}</h3>
+            <div class="product-rating">
+              ${'★'.repeat(Math.round(p.Rating || 5))}${'☆'.repeat(5 - Math.round(p.Rating || 5))}
+              <span>(${p.Rating || 5.0})</span>
+            </div>
+            <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:1rem; flex:1;">
+              ${(p.Description || "High-quality next-gen tech gadget from ApexTech.").substring(0, 80)}...
+            </p>
+            <div class="product-price-row">
+              <span class="product-price">$${p.Price.toFixed(2)}</span>
+              <div style="display:flex; gap:0.5rem;">
+                <button class="btn btn-primary" onclick="AppState.addToCart('${p.ProductID}')" style="padding:0.4rem 0.8rem; font-size:0.8rem;">
+                  🛒 Add
+                </button>
+                <a href="product-details.html?id=${p.ProductID}" class="btn" style="padding:0.4rem 0.8rem; font-size:0.8rem;">
+                  Details
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+  </script>
+</body>
+</html>

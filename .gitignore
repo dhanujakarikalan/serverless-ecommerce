@@ -1,0 +1,32 @@
+# AWS SAM / CloudFormation build artifacts
+.aws-sam/
+*.template
+samconfig.toml
+
+# Python virtual environments & cache
+venv/
+.venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Node.js / frontend build cache
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment variables and secrets
+.env
+*.env
+*.secret
+
+# Logs and OS generated files
+*.log
+Thumbs.db
+.DS_Store
+
+infrastructure/response*.json

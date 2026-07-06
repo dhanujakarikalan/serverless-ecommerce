@@ -1,0 +1,449 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Serverless E-Commerce Platform on AWS (DynamoDB, Lambda, API Gateway, Cognito, SES)
+  Phase 4: Full REST API Gateway & Lambda Integration with Least Privilege IAM Policies.
+
+Globals:
+  Function:
+    Timeout: 10
+    MemorySize: 128
+    Runtime: python3.11
+    CodeUri: ../backend/lambda
+    Environment:
+      Variables:
+        PRODUCTS_TABLE: !Ref ProductsTable
+        USERS_TABLE: !Ref UsersTable
+        CART_TABLE: !Ref CartTable
+        ORDERS_TABLE: !Ref OrdersTable
+        SES_FROM_EMAIL: "dhanujakarikalan@gmail.com" # AWS SES verified identity email!
+  Api:
+    # Global CORS configuration ensuring browser fetch() calls from frontend static site succeed
+    Cors:
+      AllowMethods: "'GET,POST,PUT,DELETE,OPTIONS'"
+      AllowHeaders: "'Content-Type,Authorization,X-Amz-Date,X-Api-Key,X-Amz-Security-Token'"
+      AllowOrigin: "'*'"
+    Auth:
+      Authorizers:
+        CognitoAuthorizer:
+          UserPoolArn: !GetAtt UserPool.Arn
+
+Resources:
+  # ===========================================================================
+  # 1. DYNAMODB TABLES (Data Model)
+  # PAY_PER_REQUEST billing ensures $0.00 standing costs within AWS Free Tier.
+  # ===========================================================================
+
+  ProductsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: serverless-ecommerce-products
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: ProductID
+          AttributeType: S
+      KeySchema:
+        - AttributeName: ProductID
+          KeyType: HASH
+
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: serverless-ecommerce-users
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: UserID
+          AttributeType: S
+      KeySchema:
+        - AttributeName: UserID
+          KeyType: HASH
+
+  CartTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: serverless-ecommerce-cart
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: CartID
+          AttributeType: S
+        - AttributeName: UserID
+          AttributeType: S
+      KeySchema:
+        - AttributeName: CartID
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: UserIndex
+          KeySchema:
+            - AttributeName: UserID
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  OrdersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: serverless-ecommerce-orders
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: OrderID
+          AttributeType: S
+        - AttributeName: UserID
+          AttributeType: S
+      KeySchema:
+        - AttributeName: OrderID
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: UserOrdersIndex
+          KeySchema:
+            - AttributeName: UserID
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  # ===========================================================================
+  # 2. AMAZON COGNITO USER POOL & CLIENT (Authentication & Authorization)
+  # Provides secure JWT token generation and user identity management.
+  # ===========================================================================
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: serverless-ecommerce-userpool
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+          RequireUppercase: true
+      Schema:
+        - Name: email
+          AttributeDataType: String
+          Required: true
+          Mutable: true
+        - Name: name
+          AttributeDataType: String
+          Required: false
+          Mutable: true
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: serverless-ecommerce-app-client
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false # False for browser SPAs / JS frontend applications
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_USER_SRP_AUTH
+
+  # ===========================================================================
+  # 3. LAMBDA FUNCTIONS & API GATEWAY REST ENDPOINTS
+  # Each function is assigned least-privilege IAM policies using SAM Policy Templates.
+  # ===========================================================================
+
+  # --- Product Catalog Endpoints ---
+  GetProductsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: get_products.lambda_handler
+      Description: Fetch all products or filter by category
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref ProductsTable
+      Events:
+        GetProductsApi:
+          Type: Api
+          Properties:
+            Path: /products
+            Method: get
+
+  GetProductFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: get_product.lambda_handler
+      Description: Retrieve single product by ProductID
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref ProductsTable
+      Events:
+        GetProductApi:
+          Type: Api
+          Properties:
+            Path: /product/{id}
+            Method: get
+
+  AddProductFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: add_product.lambda_handler
+      Description: Admin creation of new product in catalog
+      Policies:
+        - DynamoDBWritePolicy:
+            TableName: !Ref ProductsTable
+      Events:
+        AddProductApi:
+          Type: Api
+          Properties:
+            Path: /product
+            Method: post
+            Auth:
+              Authorizer: CognitoAuthorizer
+
+  UpdateProductFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: update_product.lambda_handler
+      Description: Admin update of product attributes
+      Policies:
+        - DynamoDBWritePolicy:
+            TableName: !Ref ProductsTable
+      Events:
+        UpdateProductApi:
+          Type: Api
+          Properties:
+            Path: /product/{id}
+            Method: put
+            Auth:
+              Authorizer: CognitoAuthorizer
+
+  DeleteProductFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: delete_product.lambda_handler
+      Description: Admin deletion of product from catalog
+      Policies:
+        - DynamoDBWritePolicy:
+            TableName: !Ref ProductsTable
+      Events:
+        DeleteProductApi:
+          Type: Api
+          Properties:
+            Path: /product/{id}
+            Method: delete
+            Auth:
+              Authorizer: CognitoAuthorizer
+
+  # --- Shopping Cart Endpoints ---
+  AddToCartFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: add_to_cart.lambda_handler
+      Description: Add item to user shopping cart or increment quantity
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CartTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref ProductsTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+                - dynamodb:Scan
+              Resource:
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/serverless-ecommerce-*/index/*"
+      Events:
+        AddToCartApi:
+          Type: Api
+          Properties:
+            Path: /cart
+            Method: post
+
+  GetCartFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: get_cart.lambda_handler
+      Description: Get all cart items for a user via GSI
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CartTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+                - dynamodb:Scan
+              Resource:
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/serverless-ecommerce-*/index/*"
+      Events:
+        GetCartApi:
+          Type: Api
+          Properties:
+            Path: /cart
+            Method: get
+
+  DeleteCartFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: delete_cart.lambda_handler
+      Description: Remove specific item from shopping cart
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CartTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+                - dynamodb:Scan
+              Resource:
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/serverless-ecommerce-*/index/*"
+      Events:
+        DeleteCartApi:
+          Type: Api
+          Properties:
+            Path: /cart/{id}
+            Method: delete
+
+  # --- Order Processing Endpoints ---
+  PlaceOrderFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: place_order.lambda_handler
+      Description: Process checkout, decrement stock, log order, clear cart
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OrdersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CartTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ProductsTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+                - dynamodb:Scan
+              Resource:
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/serverless-ecommerce-*/index/*"
+        - Statement:
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource: "*"
+      Events:
+        PlaceOrderApi:
+          Type: Api
+          Properties:
+            Path: /order
+            Method: post
+  GetOrdersFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: get_orders.lambda_handler
+      Description: Retrieve order history for user or specific order details
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OrdersTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+                - dynamodb:Scan
+              Resource:
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/serverless-ecommerce-*/index/*"
+      Events:
+        GetOrdersListApi:
+          Type: Api
+          Properties:
+            Path: /orders
+            Method: get
+        GetSingleOrderApi:
+          Type: Api
+          Properties:
+            Path: /order/{id}
+            Method: get
+
+  # ===========================================================================
+  # 4. AMAZON CLOUDWATCH MONITORING & ALARMS (Observability & Alerting)
+  # Production monitoring infrastructure for real-time error detection.
+  # ===========================================================================
+  MonitoringAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: serverless-ecommerce-monitoring-alerts
+      DisplayName: "ApexTech E-Commerce System Alerts"
+
+  PlaceOrderErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AWS::StackName}-PlaceOrder-Errors"
+      AlarmDescription: "Alert triggered when checkout/order placement Lambda function experiences errors."
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref PlaceOrderFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref MonitoringAlertsTopic
+
+  ApiGateway5xxErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AWS::StackName}-ApiGateway-5xxErrors"
+      AlarmDescription: "Alert triggered when REST API Gateway returns server errors (5xx)."
+      Namespace: AWS/ApiGateway
+      MetricName: 5XXError
+      Dimensions:
+        - Name: ApiName
+          Value: !Ref ServerlessRestApi
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref MonitoringAlertsTopic
+
+  ApiGateway4xxErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AWS::StackName}-ApiGateway-4xxErrors"
+      AlarmDescription: "Alert triggered on high rate of client/auth errors (4xx) at API Gateway."
+      Namespace: AWS/ApiGateway
+      MetricName: 4XXError
+      Dimensions:
+        - Name: ApiName
+          Value: !Ref ServerlessRestApi
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 10
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref MonitoringAlertsTopic
+
+Outputs:
+  ApiGatewayRestApiId:
+    Description: "API Gateway REST API ID"
+    Value: !Ref ServerlessRestApi
+  ApiGatewayRootUrl:
+    Description: "Base URL of your deployed Serverless REST API Gateway"
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/"
+  ProductsTableName:
+    Description: "DynamoDB Products Table Name"
+    Value: !Ref ProductsTable
+  CartTableName:
+    Description: "DynamoDB Cart Table Name"
+    Value: !Ref CartTable
+  OrdersTableName:
+    Description: "DynamoDB Orders Table Name"
+    Value: !Ref OrdersTable
+  CognitoUserPoolId:
+    Description: "Amazon Cognito User Pool ID"
+    Value: !Ref UserPool
+  CognitoClientId:
+    Description: "Amazon Cognito App Client ID"
+    Value: !Ref UserPoolClient
+  MonitoringAlertsTopicArn:
+    Description: "SNS Topic ARN for CloudWatch Alarms (Subscribe your email to receive alerts)"
+    Value: !Ref MonitoringAlertsTopic

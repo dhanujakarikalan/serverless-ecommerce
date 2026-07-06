@@ -1,0 +1,113 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login | ApexTech</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- Header Navigation -->
+  <header>
+    <div class="nav-container">
+      <a href="index.html" class="logo" style="display: flex; align-items: center; gap: 10px; text-decoration: none;"><img src="images/logo.png?v=2026" alt="ApexTech Logo" style="height: 38px; width: 38px; object-fit: cover; border-radius: 8px; border: 1px solid rgba(99, 102, 241, 0.4); box-shadow: 0 0 12px rgba(99, 102, 241, 0.3);"><span>Apex<span>Tech</span></span></a>
+      <nav>
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="products.html">Products</a></li>
+          <li id="admin-nav-link" style="display: none;"><a href="admin.html">Admin</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <div class="cart-icon-wrapper" onclick="window.location.href='cart.html'">
+          <span class="cart-icon">🛒</span>
+          <span class="cart-count" style="display: none;">0</span>
+        </div>
+        <div id="auth-link-container">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Login Form Wrapper -->
+  <main class="container" style="flex: 1; display: flex; align-items: center; justify-content: center; padding: 0;">
+    <div class="auth-wrapper">
+      <div class="auth-header">
+        <h1>Welcome Back</h1>
+        <p>Sign in to your ApexTech account</p>
+        <div id="cognito-status-container" style="margin-top: 0.5rem;"></div>
+      </div>
+
+      <form id="login-form" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <input type="email" id="email" class="input-field" required placeholder="customer@example.com" value="customer@example.com">
+        </div>
+        <div class="form-group">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+            <label style="margin-bottom: 0;" for="password">Password</label>
+          </div>
+          <input type="password" id="password" class="input-field" required placeholder="••••••••" value="password123">
+        </div>
+        
+        <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 0.75rem; margin-top: 1rem;">
+          Sign In
+        </button>
+
+        <div style="margin-top:1.5rem; text-align:center; font-size:0.8rem; background:rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius:var(--radius-sm); padding:0.75rem;">
+          <p style="color:var(--text-secondary); margin-bottom:0.25rem;"><strong>Demo Credentials:</strong></p>
+          <p style="color:var(--text-primary); font-size:0.75rem;">Customer: <code>customer@example.com</code> / <code>password123</code></p>
+          <p style="color:var(--text-primary); font-size:0.75rem; margin-top:0.25rem;">Admin: <code>admin@example.com</code> / <code>admin123</code></p>
+        </div>
+      </form>
+
+      <div class="form-footer">
+        Don't have an account? <a href="register.html" id="register-redirect-link">Create Account</a>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="footer-content">
+      <a href="index.html" class="logo" style="display: flex; align-items: center; gap: 8px; font-size: 1.4rem; text-decoration: none;"><img src="images/logo.png?v=2026" alt="ApexTech Logo" style="height: 30px; width: 30px; object-fit: cover; border-radius: 6px; border: 1px solid rgba(99, 102, 241, 0.4);"><span>Apex<span>Tech</span></span></a>
+      <p class="footer-text">&copy; 2026 ApexTech. All rights reserved. Serverless E-Commerce System.</p>
+    </div>
+  </footer>
+
+  <script src="js/app.js"></script>
+  <script>
+    let redirectUrl = "";
+
+    window.addEventListener("DOMContentLoaded", () => {
+      // Render auth badge
+      const badgeDiv = document.getElementById("cognito-status-container");
+      if (badgeDiv) badgeDiv.innerHTML = AppState.getAuthStatusBadge();
+
+      // Extract redirect parameters from query
+      const urlParams = new URLSearchParams(window.location.search);
+      redirectUrl = urlParams.get('redirect') || "";
+
+      // Propagate redirect URL to registration redirect link
+      if (redirectUrl) {
+        document.getElementById("register-redirect-link").href = `register.html?redirect=${encodeURIComponent(redirectUrl)}`;
+      }
+    });
+
+    function handleLogin(event) {
+      event.preventDefault();
+      const email = document.getElementById("email").value;
+      const pass = document.getElementById("password").value;
+
+      const success = AppState.login(email, pass);
+      if (success && redirectUrl) {
+        // override standard redirects if a specific back-url was set
+        setTimeout(() => {
+          window.location.href = redirectUrl;
+        }, 1000);
+      }
+    }
+  </script>
+</body>
+</html>

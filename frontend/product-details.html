@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Product Details | ApexTech</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- Header Navigation -->
+  <header>
+    <div class="nav-container">
+      <a href="index.html" class="logo" style="display: flex; align-items: center; gap: 10px; text-decoration: none;"><img src="images/logo.png?v=2026" alt="ApexTech Logo" style="height: 38px; width: 38px; object-fit: cover; border-radius: 8px; border: 1px solid rgba(99, 102, 241, 0.4); box-shadow: 0 0 12px rgba(99, 102, 241, 0.3);"><span>Apex<span>Tech</span></span></a>
+      <nav>
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="products.html">Products</a></li>
+          <li id="admin-nav-link" style="display: none;"><a href="admin.html">Admin</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <div class="cart-icon-wrapper" onclick="window.location.href='cart.html'">
+          <span class="cart-icon">🛒</span>
+          <span class="cart-count" style="display: none;">0</span>
+        </div>
+        <div id="auth-link-container">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="container">
+    <a href="products.html" style="color:var(--text-secondary); text-decoration:none; display:inline-block; margin-bottom:1.5rem;">&larr; Back to Products</a>
+
+    <div id="product-detail-container">
+      <!-- Loaded dynamically via JS -->
+      <div style="text-align:center; padding: 5rem 0; color:var(--text-secondary);">
+        Loading product details...
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="footer-content">
+      <a href="index.html" class="logo" style="display: flex; align-items: center; gap: 8px; font-size: 1.4rem; text-decoration: none;"><img src="images/logo.png?v=2026" alt="ApexTech Logo" style="height: 30px; width: 30px; object-fit: cover; border-radius: 6px; border: 1px solid rgba(99, 102, 241, 0.4);"><span>Apex<span>Tech</span></span></a>
+      <p class="footer-text">&copy; 2026 ApexTech. All rights reserved. Serverless E-Commerce System.</p>
+    </div>
+  </footer>
+
+  <script src="js/app.js"></script>
+  <script>
+    let currentQty = 1;
+    let maxStock = 0;
+    let productId = "";
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      productId = urlParams.get('id');
+
+      if (!productId) {
+        renderError("No product specified.");
+        return;
+      }
+
+      const product = AppState.getProductById(productId);
+      if (!product) {
+        renderError("Product not found in our catalog.");
+        return;
+      }
+
+      maxStock = product.Stock;
+      renderProduct(product);
+    });
+
+    function renderError(message) {
+      const container = document.getElementById("product-detail-container");
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state-icon">⚠️</div>
+          <h3>Failed to Load Product</h3>
+          <p>${message}</p>
+          <a href="products.html" class="btn btn-primary" style="margin-top: 1.5rem;">Return to Catalog</a>
+        </div>
+      `;
+    }
+
+    function changeQty(amount) {
+      const newVal = currentQty + amount;
+      if (newVal >= 1 && newVal <= maxStock) {
+        currentQty = newVal;
+        document.getElementById("qty-val").textContent = currentQty;
+      } else if (newVal > maxStock) {
+        AppState.showNotification(`Cannot exceed available stock limit (${maxStock})`, "warning");
+      }
+    }
+
+    function triggerAddToCart() {
+      AppState.addToCart(productId, currentQty);
+    }
+
+    function renderProduct(p) {
+      const container = document.getElementById("product-detail-container");
+      
+      // Build specs table lines
+      let specsRows = "";
+      if (p.Specs) {
+        for (const [key, value] of Object.entries(p.Specs)) {
+          specsRows += `
+            <tr>
+              <td class="specs-label">${key}</td>
+              <td class="specs-value">${value}</td>
+            </tr>
+          `;
+        }
+      }
+
+      const isOutOfStock = p.Stock <= 0;
+      const stockBadge = isOutOfStock 
+        ? `<span class="stock-status stock-out">Out of Stock</span>` 
+        : `<span class="stock-status stock-in">${p.Stock} Available in Stock</span>`;
+
+      container.innerHTML = `
+        <div class="details-layout">
+          <!-- Product image pane -->
+          <div class="details-image-panel">
+            <img class="details-image" src="${p.ImageURL}" alt="${p.Name}">
+          </div>
+
+          <!-- Product description pane -->
+          <div class="details-info">
+            <span style="font-size:0.8rem; color:var(--secondary); text-transform:uppercase; font-weight:700; letter-spacing:1px;">${p.Category}</span>
+            <h1 style="margin-top:0.25rem;">${p.Name}</h1>
+            
+            <div class="product-rating" style="font-size:1.1rem; margin-top:0.5rem; margin-bottom:1rem;">
+              ${'★'.repeat(Math.round(p.Rating || 5))}${'☆'.repeat(5 - Math.round(p.Rating || 5))}
+              <span style="font-size:0.9rem;">(${p.Rating || 5.0} out of 5 stars)</span>
+            </div>
+            
+            <div style="font-size: 1.8rem; font-weight: 700; color: var(--accent-primary); margin-bottom: 1rem;">
+              $${p.Price.toFixed(2)}
+              ${stockBadge}
+            </div>
+
+            <p class="details-desc">${p.Description || "High-quality next-gen tech gadget from ApexTech."}</p>
+
+            ${!isOutOfStock ? `
+              <div class="purchase-panel">
+                <div class="quantity-selector">
+                  <button class="quantity-btn" onclick="changeQty(-1)">-</button>
+                  <div class="quantity-val" id="qty-val">1</div>
+                  <button class="quantity-btn" onclick="changeQty(1)">+</button>
+                </div>
+                <button class="btn btn-primary" onclick="triggerAddToCart()" style="padding: 0.75rem 2rem;">
+                  🛒 Add To Shopping Cart
+                </button>
+              </div>
+            ` : `
+              <div class="purchase-panel">
+                <button class="btn btn-secondary" disabled style="opacity:0.5; cursor:not-allowed;">
+                  Out of Stock
+                </button>
+              </div>
+            `}
+
+            <!-- Specifications Table -->
+            <div style="margin-top: 3rem;">
+              <h3 style="font-family: var(--font-headings); font-weight:700; font-size:1.25rem; border-bottom:1px solid var(--border-color); padding-bottom:0.5rem;">
+                Technical Specifications
+              </h3>
+              <table class="specs-table">
+                <tbody>
+                  ${specsRows || '<tr><td colspan="2" style="color:var(--text-secondary);">No specification details available for this product.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+  </script>
+</body>
+</html>
