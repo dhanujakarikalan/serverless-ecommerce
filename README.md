@@ -226,7 +226,4 @@ As your e-commerce platform scales to enterprise traffic volumes (10,000 orders 
 
 > 💡 **Architectural Takeaway:** Serving 10 million serverless API transactions costs less than $100/month in core compute and database infrastructure—a fraction of the cost of running dedicated 24/7 database and web servers!
 
----
 
-## 🏁 License & Acknowledgments
-Engineered with ❤️ by **Antigravity & the ApexTech Cloud Team**. Built according to AWS Serverless Well-Architected Framework best practices.
